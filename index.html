@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1430">
+<title>Звонок Деду Морозу</title>
+<style>
+*{touch-action:manipulation;box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{font-family:-apple-system,Roboto,"Segoe UI",sans-serif;color:#fff;background:radial-gradient(circle at 15% 5%,#2b5fd0 0,transparent 45%),radial-gradient(circle at 95% 85%,#8c1f45 0,transparent 45%),#0b1430}
+canvas{position:fixed;inset:0;pointer-events:none}
+#app{position:relative;height:100%;height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 40px) 18px calc(env(safe-area-inset-bottom) + 14px)}
+button{font:inherit;color:#fff;border:0;background:#ffffff1f;cursor:pointer}
+button:active{transform:scale(.94);filter:brightness(1.3)}
+#wrap{position:relative;width:clamp(110px,24vh,210px);aspect-ratio:1;flex:none;transition:width .3s}
+.incall #wrap{width:clamp(150px,36vh,300px)}
+#wrap i{position:absolute;inset:0;border-radius:50%;border:3px solid #9fd0ff;opacity:0}
+.talking #wrap i,.ringing #wrap i{animation:wave 1.5s infinite}
+#wrap i:nth-child(2){animation-delay:.5s!important}
+#wrap i:nth-child(3){animation-delay:1s!important}
+@keyframes wave{from{transform:scale(1);opacity:.8}to{transform:scale(1.4);opacity:0}}
+#avatar{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(#5b8fe8,#1c3270);box-shadow:0 0 40px #7fb4ff77}
+.listening #avatar{box-shadow:0 0 0 7px #3ee07a,0 0 45px #3ee07a}
+.talking #mouth{animation:talk .26s infinite alternate;transform-origin:100px 132px}
+@keyframes talk{from{transform:scaleY(.3)}to{transform:scaleY(1.35)}}
+h1{font-size:26px;margin-top:14px;text-align:center}
+#status{font-size:17px;opacity:.85;margin-top:4px;font-variant-numeric:tabular-nums}
+.screen{display:none;flex:1;width:100%;flex-direction:column;align-items:center;justify-content:flex-end;min-height:0}
+.screen.on{display:flex}
+#number{font-size:30px;letter-spacing:6px;height:38px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 24px}
+#pad button{width:clamp(44px,8vh,70px);aspect-ratio:1;border-radius:50%;font-size:24px}
+.wide{width:100%;padding:14px;border-radius:30px;font-weight:700;font-size:18px;margin-top:12px;background:#22b95a}
+#ear{flex:1;display:flex;align-items:center;justify-content:center;font-size:64px;visibility:hidden}
+.listening #ear{visibility:visible;animation:beat .9s infinite alternate}
+@keyframes beat{to{transform:scale(1.25)}}
+#subs{display:none;width:100%;max-height:18vh;overflow:auto;touch-action:pan-y;background:#000a;border-radius:16px;padding:10px 12px;text-align:center;font-size:16px;margin-bottom:10px}
+#subs.on{display:block}
+.row{display:flex;justify-content:space-around;width:100%;text-align:center;font-size:13px}
+.ctl button{display:block;width:70px;height:70px;border-radius:50%;font-size:29px;margin:0 auto 5px}
+.ctl button.act{background:#fff}
+.ctl button.red{background:#e53945}
+.ctl button.green{background:#22b95a}
+.corner{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 8px);height:36px;border-radius:18px;padding:0 11px;opacity:.45;font-size:14px}
+#gear{right:10px}
+#textBtn{left:10px}
+#textBtn.act{opacity:1}
+#settings{display:none;position:fixed;inset:0;z-index:10;background:#0b1430;overflow:auto;touch-action:pan-y;padding:28px 20px}
+#settings.on{display:block}
+#settings .box{max-width:400px;margin:0 auto}
+#settings label{display:block;margin-top:14px}
+#settings input{width:100%;margin-top:5px;padding:12px;font-size:17px;border-radius:12px;border:0;user-select:text;-webkit-user-select:text}
+#settings p{font-size:13px;opacity:.75;margin-top:12px}
+.line{margin-top:14px;padding:12px;border-radius:14px;background:#ffffff14;font-size:16px}
+.line button{padding:9px 14px;border-radius:20px;margin:8px 8px 0 0}
+#toast{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;padding:12px 18px;border-radius:14px;width:max-content;max-width:85%;text-align:center;display:none}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<button class="corner" id="textBtn">Текст</button>
+<button class="corner" id="gear" aria-label="Настройки">⚙️</button>
+
+<main id="app">
+  <div id="wrap"><i></i><i></i><i></i>
+    <div id="avatar">
+      <svg viewBox="0 0 200 200" width="100%" height="100%" role="img" aria-label="Дед Мороз">
+        <path d="M22 200Q30 150 100 148Q170 150 178 200Z" fill="#b51f35"/>
+        <ellipse cx="100" cy="103" rx="49" ry="50" fill="#f6c7a5"/>
+        <path d="M50 108Q28 140 55 165Q62 195 100 197Q138 195 145 165Q172 140 150 108Q138 130 118 121Q100 114 82 121Q62 130 50 108Z" fill="#fff"/>
+        <path d="M70 148q4 18 16 26M100 150v32M130 148q-4 18-16 26" stroke="#cfdcf0" stroke-width="3" fill="none"/>
+        <ellipse id="mouth" cx="100" cy="132" rx="11" ry="6" fill="#7a2030"/>
+        <path d="M100 116Q86 108 62 129Q85 140 100 125Q115 140 138 129Q114 108 100 116Z" fill="#fff" stroke="#dde7f7" stroke-width="2"/>
+        <g fill="#f28b82" opacity=".7"><circle cx="68" cy="111" r="8"/><circle cx="132" cy="111" r="8"/></g>
+        <g fill="#27344f"><circle cx="80" cy="93" r="4.5"/><circle cx="120" cy="93" r="4.5"/></g>
+        <g fill="#bfe0ff33" stroke="#d9a62e" stroke-width="3.5"><circle cx="80" cy="93" r="14"/><circle cx="120" cy="93" r="14"/><path d="M94 91q6-5 12 0" fill="none"/></g>
+        <path d="M63 76q15-12 30-1M107 75q15-11 30 1" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <ellipse cx="100" cy="108" rx="11" ry="10" fill="#ee9d86"/>
+        <path d="M46 68Q52 8 112 14Q152 20 154 70Z" fill="#d22b43"/>
+        <rect x="40" y="56" width="120" height="21" rx="10" fill="#fff"/>
+        <circle cx="152" cy="32" r="12" fill="#fff"/>
+      </svg>
+    </div>
+  </div>
+  <h1>Дед Мороз</h1>
+  <div id="status">Северный полюс</div>
+
+  <section class="screen on" id="dialScreen">
+    <div id="number"></div>
+    <div style="opacity:.65;font-size:13px;margin-bottom:8px">✨ Секретный номер: 2026</div>
+    <div id="pad"></div>
+    <button class="wide" id="start">📞 Начать звонок со звуком</button>
+  </section>
+
+  <section class="screen" id="incomingScreen">
+    <div class="row" style="margin-bottom:8vh">
+      <div class="ctl"><button class="red" id="decline">✖</button>Отклонить</div>
+      <div class="ctl"><button class="green" id="accept">📞</button>Ответить</div>
+    </div>
+  </section>
+
+  <section class="screen" id="callScreen">
+    <div id="ear">🎤</div>
+    <div id="subs"></div>
+    <div class="row">
+      <div class="ctl"><button id="mic">🎙️</button><span id="micText">Микрофон</span></div>
+      <div class="ctl"><button class="red" id="hang">📵</button>Сброс</div>
+      <div class="ctl"><button class="act" id="speaker">🔊</button>Динамик</div>
+    </div>
+  </section>
+</main>
+
+<div id="settings">
+  <div class="box">
+    <h2>Для старшего брата</h2>
+    <label>Имя братика<input id="sName" maxlength="30" placeholder="Например: Алишер"></label>
+    <label>Возраст<input id="sAge" type="number" min="1" max="17"></label>
+    <label>Какой подарок он ждёт<input id="sGift" maxlength="60" placeholder="Например: конструктор"></label>
+    <label>Тон голоса: ниже ← → выше<input id="sTone" type="range" min="0.65" max="1.2" step="0.05" style="touch-action:pan-x;padding:8px 0"></label>
+    <button class="wide" id="tryTone">▶ Проверить голос</button>
+    <p id="info"></p>
+    <p>Распознавание речи делает браузер: голос может отправляться на серверы его разработчика. Обычно нужен интернет.</p>
+    <button class="wide" id="studio">🎅 Записать живой голос</button>
+    <div id="lines"></div>
+    <button class="wide" id="save">Сохранить</button>
+    <button class="wide" id="incoming">Входящий звонок через 5 секунд</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const synth = window.speechSynthesis;
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let cfg = {name:'', age:'', gift:''};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('moroz-voice') || localStorage.getItem('moroz') || '{}')); } catch(e) {}
+
+function toast(t){
+  $('toast').textContent = t; $('toast').style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').style.display = 'none', 3000);
+}
+
+/* ===== звуки ===== */
+let ac, ringNodes = [];
+function audio(){
+  if(!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if(ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(f, at, dur, vol=.12, type='sine'){
+  const c = audio(), t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+.02);
+  return o;
+}
+function bells(){
+  [1319,1319,1319,1319,1319,1319,1319,1568,1047,1175,1319].forEach((f,i) => {
+    const at = i*.24 + (i>2?.15:0) + (i>5?.15:0);
+    tone(f, at, .6, .1, 'triangle'); tone(f*2.76, at, .25, .025);
+  });
+}
+
+/* ===== управление звонком ===== */
+let session = 0, timers = [], clock, stopListening = null;
+let micOk = !!Rec, muted = false, loud = true, blizzard = false;
+function later(fn, ms){
+  const s = session;
+  timers.push(setTimeout(() => { if(s === session) fn(); }, ms));
+}
+const sleep = ms => new Promise(r => later(r, ms));
+function show(id){
+  document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+  document.body.classList.toggle('incall', id === 'callScreen');
+}
+function reset(){
+  session++; timers.forEach(clearTimeout); timers = []; clearInterval(clock);
+  if(stopListening) stopListening();
+  if(synth) synth.cancel();
+  stopPlayer();
+  ringNodes.forEach(o => { try{o.stop()}catch(e){} }); ringNodes = [];
+  if(navigator.vibrate) navigator.vibrate(0);
+  document.body.classList.remove('talking','ringing','listening');
+  $('subs').textContent = ''; blizzard = false;
+}
+let number = '';
+function home(){
+  reset(); number = ''; $('number').textContent = ''; $('status').textContent = 'Северный полюс'; show('dialScreen');
+}
+/* разблокировка звука и микрофона: только по нажатию */
+async function unlock(){
+  audio();
+  if(synth){ synth.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); }
+  micOk = !!Rec;
+  if(Rec && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    try{ (await navigator.mediaDevices.getUserMedia({audio:true})).getTracks().forEach(t => t.stop()); }
+    catch(e){ micOk = false; }
+  }
+  if(!micOk) toast('Микрофон недоступен: Дед Мороз будет говорить по запасному сценарию');
+}
+async function dial(){
+  reset(); const s = session;
+  show('callScreen'); $('status').textContent = 'Вызов...';
+  await unlock(); if(s !== session) return;
+  document.body.classList.add('ringing');
+  [0,2500].forEach(ms => later(() => { ringNodes.push(tone(425,0,1,.15)); navigator.vibrate && navigator.vibrate(400); }, ms));
+  later(talkWithChild, 4500);
+}
+function incomingCall(){
+  reset(); show('incomingScreen'); document.body.classList.add('ringing'); $('status').textContent = 'Входящий вызов...';
+  (function ring(){
+    [0,.18,.36,.54].forEach((t,i) => ringNodes.push(tone(i%2 ? 1175 : 880, t, .17, .12, 'triangle')));
+    navigator.vibrate && navigator.vibrate([400,200,400]);
+    later(ring, 2000);
+  })();
+}
+
+/* ===== голос Деда Мороза ===== */
+let voices = [], utter;
+function loadVoices(){ if(synth) voices = synth.getVoices().filter(v => /^ru/i.test(v.lang)); }
+loadVoices(); if(synth) synth.onvoiceschanged = loadVoices;
+
+function sayPart(part){
+  return new Promise(resolve => {
+    const s = session; let done = false;
+    const end = () => { if(!done && s === session){ done = true; resolve(); } };
+    const readTime = 900 + part.length*70;
+    if(!synth) return later(end, readTime);
+    utter = new SpeechSynthesisUtterance(part);
+    utter.lang = 'ru-RU'; utter.pitch = (+cfg.tone || .9) - .05; utter.rate = .92; utter.volume = loud ? 1 : .35;
+    const score = v => (/natural|neural|premium|enhanced|улучш/i.test(v.name+v.voiceURI) ? 4 : 0) + (/yuri|юрий|pavel|павел|dmitr|дмитр/i.test(v.name) ? 2 : 0) + (/google/i.test(v.name) ? 1 : 0);
+    const v = [...voices].sort((a,b) => score(b) - score(a))[0];
+    if(v) utter.voice = v;
+    utter.onend = end;
+    utter.onerror = () => later(end, readTime);
+    later(end, 3000 + part.length*130);   // страховка, если onend не пришёл
+    synth.speak(utter);
+  });
+}
+const memory = new Map();
+const dbReady = new Promise(res => {
+  try{
+    const q = indexedDB.open('moroz-records', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('r');
+    q.onsuccess = () => res(q.result); q.onerror = () => res(null);
+  }catch(e){ res(null); }
+});
+/* Запись всегда остаётся в памяти; в базу пишем байты (Blob некоторые браузеры не сохраняют). */
+async function store(op, id, val){
+  if(op === 'put') memory.set(id, val);
+  if(op === 'delete') memory.delete(id);
+  if(op === 'get' && memory.has(id)) return memory.get(id);
+  const db = await dbReady;
+  const failed = () => { if(op === 'put') toast('Запись работает только до закрытия страницы: браузер не даёт её сохранить'); };
+  if(!db){ failed(); return; }
+  return new Promise(res => {
+    try{
+      const t = db.transaction('r', op === 'get' ? 'readonly' : 'readwrite'), o = t.objectStore('r');
+      const q = op === 'put' ? o.put(val, id) : o[op](id);
+      t.oncomplete = () => res(q.result);
+      t.onerror = t.onabort = () => { failed(); res(); };
+    }catch(e){ failed(); res(); }
+  });
+}
+let player = null;
+function stopPlayer(){ if(player){ try{ player.stop(); }catch(e){} player = null; } }
+/* играет запись чуть ниже и теплее; false, если записи нет */
+async function playRecord(id){
+  const s = session;
+  try{
+    const saved = await store('get', id);
+    if(!saved) return false;
+    const c = audio(), buf = await c.decodeAudioData(saved.arrayBuffer ? await saved.arrayBuffer() : saved.slice(0));
+    if(s !== session) return true;
+    stopPlayer();
+    const src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = +cfg.tone || .9;
+    const bass = c.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 220; bass.gain.value = 5;
+    const g = c.createGain(); g.gain.value = loud ? 1.2 : .4;
+    const limit = c.createDynamicsCompressor();
+    src.connect(bass).connect(g).connect(limit).connect(c.destination);
+    player = src;
+    await new Promise(res => { src.onended = res; src.start(); });
+    return true;
+  }catch(e){ return false; }
+}
+async function say(text, id){
+  const s = session;
+  $('subs').textContent = text;
+  document.body.classList.add('talking');
+  if(!(id && await playRecord(id))){
+    for(const part of text.match(/[^.!?…]+[.!?…]*/g) || [text]){
+      if(s !== session) break;
+      await sayPart(part.trim());
+    }
+  }
+  if(s !== session) return new Promise(() => {});
+  document.body.classList.remove('talking');
+}
+
+/* ===== микрофон =====
+   Всегда завершается: 5 секунд тишины, пауза после речи или предел 15 секунд. */
+function listen(){
+  return new Promise(resolve => {
+    const s = session; let done = false, text = '', r = null, timer, hard;
+    const finish = () => {
+      if(done) return; done = true;
+      clearTimeout(timer); clearTimeout(hard);
+      stopListening = null; document.body.classList.remove('listening');
+      if(r){ try{ r.abort(); }catch(e){} }
+      if(s === session) resolve(text.trim());
+    };
+    const wait = ms => { clearTimeout(timer); timer = setTimeout(finish, ms); };
+    function start(){
+      if(done || muted || !micOk) return;
+      try{
+        r = new Rec(); r.lang = 'ru-RU'; r.interimResults = true; r.continuous = false;
+        r.onresult = e => {
+          if(done) return;
+          text = Array.from(e.results, x => x[0].transcript).join(' ');
+          wait(e.results[e.results.length-1].isFinal ? 900 : 3000);
+        };
+        r.onerror = e => {
+          if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)) micOk = false;
+        };
+        r.onend = () => {
+          if(done) return;
+          if(text) finish(); else setTimeout(start, 300);   // браузер отключился рано: слушаем дальше
+        };
+        r.start();
+      }catch(e){ micOk = false; }
+    }
+    stopListening = finish;
+    document.body.classList.add('listening');
+    tone(880,0,.12,.1); tone(1320,.12,.15,.1);           // сигнал «теперь говори»
+    wait(5000); hard = setTimeout(finish, 15000);
+    later(start, 350);
+  });
+}
+async function ask(id, question, again){
+  await say(question, id);
+  let answer = await listen();
+  if(!answer){ await say(again, id + '_again'); answer = await listen(); }
+  return answer;
+}
+
+/* ===== разбор ответов ===== */
+const words = t => (t.toLowerCase().replace(/ё/g,'е').match(/[а-яa-z]+|\d+/g) || []);
+const has = (list, re) => list.some(w => re.test(w));
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const SKIP = /^(меня|зовут|мое|имя|я|а|э|эм|ну|это|вот|да|нет|не|привет|приветик|здравствуй|здравствуйте|дед|деда|дедушка|мороз|так|как|знаю|хочу|тебя|тебе|мне|лет|годик|года|алло|ало|хорошо)$/;
+
+function findName(answer){
+  const w = words(answer);
+  const saved = cfg.name.toLowerCase().replace(/ё/g,'е');
+  if(saved && w.includes(saved)) return cfg.name;
+  let i = w.indexOf('зовут'); if(i < 0) i = w.indexOf('имя'); if(i < 0) i = w.indexOf('я');
+  const good = x => x.length > 1 && !SKIP.test(x) && !/\d/.test(x);
+  let found = i >= 0 ? w.slice(i+1).find(good) : null;
+  // без «меня зовут» принимаем только очень короткий ответ
+  if(!found && w.filter(good).length <= 2) found = w.find(good);
+  return found ? cap(found) : (cfg.name || 'дружок');
+}
+const NUM = {один:1,два:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15};
+function findAge(w){
+  for(const x of w){ const n = /^\d+$/.test(x) ? +x : NUM[x]; if(n > 0 && n < 18) return n; }
+  return 0;
+}
+function years(n){
+  const a = n%10, b = n%100;
+  return n + (a===1 && b!==11 ? ' год' : a>=2 && a<=4 && (b<12 || b>14) ? ' года' : ' лет');
+}
+function ageReply(answer){
+  const w = words(answer), text = w.join(' ');
+  const age = findAge(w) || (answer ? 0 : +cfg.age);
+  const sad = /не очень|не хорош|плох|груст|скучн|устал|так себе/.test(text.replace(/неплох/g,'хорош'));
+  const agePart = age ? `Ого, ${years(age)}! Совсем большой! ` : '';
+  const mood = sad ? 'Не грусти. Я посылаю тебе волшебную снежинку, пусть она принесёт улыбку!'
+             : answer ? 'Как здорово! От твоих слов у меня даже борода заискрилась!'
+             : 'Пусть настроение будет самым новогодним!';
+  return [sad ? 'mood_sad' : answer ? 'mood_good' : 'mood_quiet', agePart + mood];
+}
+function behaviourReply(answer){
+  const w = words(answer), text = w.join(' ');
+  if(!answer) return ['beh_quiet', 'Молчишь? Наверное, скромничаешь! Мои снеговики говорят, что ты стараешься.'];
+  if(has(w, /^(нет|неа|плохо|почти|иногда)$/) || /не всегда|не очень|не слушал|не совсем/.test(text))
+    return ['beh_almost', 'Хо-хо, зато честно! Я и сам однажды перепутал сани с тазиком. В новом году постарайся ещё чуть-чуть, договорились?'];
+  if(has(w, /^(да|конечно|хорошо|слушал|слушался|слушалась|отлично|всегда|старался|старалась)$/))
+    return ['beh_good', 'Вот это молодец! Мой олень даже копытами захлопал!'];
+  return ['beh_other', 'Интересно, интересно! Главное, что ты стараешься быть добрым.'];
+}
+function giftReply(answer){
+  const gift = answer.replace(/^(\s*(ну|э+м?|я|жду|хочу|хотел бы|мне|под [её]лку|больше всего|подарок)(?=\s|,|$)[\s,]*)+/i, '').replace(/[.!?]+$/,'');
+  if(gift) return `Так-так: ${gift}. Замечательно! Я записал это в свою волшебную книгу и уже гружу сани!`;
+  if(cfg.gift) return `А мне эльфы шепнули, о чём ты мечтаешь: ${cfg.gift}. Я записал это в волшебную книгу и уже гружу сани!`;
+  return 'Пусть это будет сюрприз! Я записал тебя в свою волшебную книгу и уже гружу сани!';
+}
+
+/* ===== сценарий ===== */
+async function talkWithChild(){
+  reset(); show('callScreen'); tone(660,0,.12); tone(880,.14,.2);
+  let sec = 0; $('status').textContent = '00:00';
+  clock = setInterval(() => {
+    sec++; $('status').textContent = String(sec/60|0).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0');
+  }, 1000);
+  await sleep(600);
+
+  const a1 = await ask('name', 'Ого-го, привет! Я Дед Мороз с Северного полюса. А как тебя зовут?',
+                       'Ой, на полюсе такая метель, я не расслышал. Скажи погромче, как тебя зовут?');
+  const name = findName(a1);
+  await say(name === 'дружок' ? 'Ничего, дружок! Всё равно очень рад с тобой познакомиться!' : `${name}, очень прекрасное имя! Рад с тобой познакомиться!`, 'nice');
+
+  const a2 = await ask('age', 'А сколько тебе лет и какое у тебя сейчас настроение?',
+                       'Ну-ка, шепни дедушке: сколько тебе лет и весело ли тебе?');
+  { const [id, t] = ageReply(a2); await say(t, id); }
+
+  const a3 = await ask('beh', 'Ну рассказывай, хорошо ли ты себя вёл в этом году? Слушался старших?',
+                       'Не стесняйся! Слушался ли ты старших?');
+  { const [id, t] = behaviourReply(a3); await say(t, id); }
+
+  const a4 = await ask('gift', 'А какой подарок ты больше всего ждёшь под ёлку?',
+                       'Дедушка приложил ухо к трубке. Какой подарок ты ждёшь?');
+  await say(giftReply(a4), 'gift_reply');
+
+  await say(`С наступающим Новым годом, ${name}! До встречи!`, 'bye');
+  blizzard = true; bells();
+  await sleep(6000);
+  home(); $('status').textContent = 'Звонок завершён';
+}
+
+/* ===== кнопки ===== */
+['1','2','3','4','5','6','7','8','9','*','0','#'].forEach(k => {
+  const b = document.createElement('button'); b.textContent = k;
+  b.onclick = () => {
+    const rows = [697,770,852,941], cols = [1209,1336,1477], i = '123456789*0#'.indexOf(k);
+    tone(rows[i/3|0],0,.15,.08); tone(cols[i%3],0,.15,.08);
+    number = (number + k).slice(-4); $('number').textContent = number;
+    if(number === '2026') dial();
+  };
+  $('pad').append(b);
+});
+$('start').onclick = dial;
+$('accept').onclick = async () => {
+  reset(); const s = session; show('callScreen'); $('status').textContent = 'Соединение...';
+  await unlock(); if(s === session) talkWithChild();
+};
+$('decline').onclick = home;
+$('hang').onclick = () => { home(); tone(425,0,.25); tone(425,.35,.25); };
+$('mic').onclick = () => {
+  muted = $('mic').classList.toggle('act');
+  $('micText').textContent = muted ? 'Выключен' : 'Микрофон';
+  if(muted && stopListening) stopListening();
+};
+$('speaker').onclick = () => { loud = $('speaker').classList.toggle('act'); toast(loud ? 'Громко' : 'Тише (со следующей фразы)'); };
+$('textBtn').onclick = () => { $('textBtn').classList.toggle('act'); $('subs').classList.toggle('on'); };
+
+/* ===== настройки: долгое нажатие или двойной тап ===== */
+function openSettings(){
+  home(); loadVoices(); $('lines').replaceChildren();
+  $('sName').value = cfg.name; $('sAge').value = cfg.age; $('sGift').value = cfg.gift; $('sTone').value = cfg.tone || .9;
+  $('info').textContent = (Rec ? '✅ Распознавание речи есть.' : '⚠️ Этот браузер не умеет слушать: будет запасной сценарий.') +
+    (voices.length ? ' ✅ Русский голос есть.' : ' ⚠️ Русский голос пока не найден.');
+  $('settings').classList.add('on');
+}
+let hold, lastTap = 0;
+$('gear').onpointerdown = () => hold = setTimeout(openSettings, 800);
+$('gear').onpointerup = () => {
+  clearTimeout(hold);
+  if($('settings').classList.contains('on')) return;
+  if(Date.now() - lastTap < 450) openSettings(); else toast('Удерживай или нажми два раза');
+  lastTap = Date.now();
+};
+$('gear').onpointercancel = $('gear').onpointerleave = () => clearTimeout(hold);
+$('gear').oncontextmenu = e => e.preventDefault();
+function save(){
+  if(recorder) recorder.stop();
+  cfg = {name:$('sName').value.trim(), age:$('sAge').value, gift:$('sGift').value.trim(), tone:+$('sTone').value};
+  try{ localStorage.setItem('moroz-voice', JSON.stringify(cfg)); }catch(e){ toast('Не удалось сохранить настройки'); }
+  $('settings').classList.remove('on');
+}
+$('save').onclick = () => { save(); toast('Сохранено ✔'); };
+$('incoming').onclick = () => { audio(); save(); home(); later(incomingCall, 5000); toast('Отдавай телефон! Звонок через 5 секунд'); };
+
+/* ===== запись голоса ===== */
+let recorder = null;
+function lines(){
+  const n = $('sName').value.trim() || 'дружок';
+  return [
+    ['name','Ого-го, привет! Я Дед Мороз с Северного полюса. А как тебя зовут?'],
+    ['name_again','Ой, на полюсе такая метель, я не расслышал. Скажи погромче, как тебя зовут?'],
+    ['nice',`${n}, очень прекрасное имя! Рад с тобой познакомиться!`],
+    ['age','А сколько тебе лет и какое у тебя сейчас настроение?'],
+    ['age_again','Ну-ка, шепни дедушке: сколько тебе лет и весело ли тебе?'],
+    ['mood_good','Как здорово! От твоих слов у меня даже борода заискрилась!'],
+    ['mood_sad','Не грусти. Я посылаю тебе волшебную снежинку, пусть она принесёт улыбку!'],
+    ['mood_quiet','Пусть настроение будет самым новогодним!'],
+    ['beh','Ну рассказывай, хорошо ли ты себя вёл в этом году? Слушался старших?'],
+    ['beh_again','Не стесняйся! Слушался ли ты старших?'],
+    ['beh_good','Вот это молодец! Мой олень даже копытами захлопал!'],
+    ['beh_almost','Хо-хо, зато честно! Я и сам однажды перепутал сани с тазиком. Постарайся ещё чуть-чуть!'],
+    ['beh_other','Интересно, интересно! Главное, что ты стараешься быть добрым.'],
+    ['beh_quiet','Молчишь? Наверное, скромничаешь! Мои снеговики говорят, что ты стараешься.'],
+    ['gift','А какой подарок ты больше всего ждёшь под ёлку?'],
+    ['gift_again','Дедушка приложил ухо к трубке. Какой подарок ты ждёшь?'],
+    ['gift_reply','Замечательно! Я записал это в свою волшебную книгу и уже гружу сани!'],
+    ['bye',`С наступающим Новым годом, ${n}! До встречи!`]
+  ];
+}
+async function drawLines(){
+  const items = [];
+  for(const [id, text] of lines()){
+    const has = !!await store('get', id);
+    const d = document.createElement('div'); d.className = 'line';
+    d.append((has ? '✅ ' : '') + text, document.createElement('br'));
+    const add = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => fn(b); d.append(b); };
+    add('🔴 Записать', b => record(id, b));
+    if(has){
+      add('▶ Слушать', () => { audio(); playRecord(id); });
+      add('🗑 Удалить', async () => { await store('delete', id); drawLines(); });
+    }
+    items.push(d);
+  }
+  $('lines').replaceChildren(...items);
+}
+async function record(id, button){
+  if(recorder){
+    if(recorder.id === id) recorder.stop(); else toast('Сначала останови другую запись');
+    return;
+  }
+  recorder = {id, stop(){}};
+  let stream;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    const m = new MediaRecorder(stream), chunks = [];
+    m.ondataavailable = e => chunks.push(e.data);
+    m.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); recorder = null;
+      if(chunks.length) await store('put', id, await new Blob(chunks, {type:m.mimeType}).arrayBuffer()); drawLines();
+    };
+    m.start(); recorder.stop = () => { if(m.state !== 'inactive') m.stop(); };
+    button.textContent = '⏹ Стоп';
+  }catch(e){
+    if(stream) stream.getTracks().forEach(t => t.stop());
+    recorder = null; toast('Нет доступа к микрофону. Откройте игру по https-ссылке');
+  }
+}
+$('studio').onclick = drawLines;
+$('sTone').oninput = () => cfg.tone = +$('sTone').value;
+$('tryTone').onclick = async () => {
+  audio(); stopPlayer(); if(synth) synth.cancel();
+  for(const [id] of lines()) if(await playRecord(id)) return;   // сначала пробуем запись
+  sayPart('Хо-хо-хо! Здравствуй, это Дед Мороз!');
+};
+
+/* iPhone: не приближать экран двумя пальцами */
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ===== снег ===== */
+const cv = $('snow'), x = cv.getContext('2d');
+function resize(){ cv.width = innerWidth; cv.height = innerHeight; }
+resize(); addEventListener('resize', resize);
+const flakes = Array.from({length:260}, () => ({x:Math.random(), y:Math.random(), r:Math.random()*2.5+.8, v:Math.random()*.0012+.0005}));
+(function draw(t){
+  x.clearRect(0,0,cv.width,cv.height); x.fillStyle = '#ffffffb0';
+  flakes.slice(0, blizzard ? 260 : 80).forEach(f => {
+    f.y = (f.y + f.v*(blizzard ? 3 : 1)) % 1;
+    x.beginPath(); x.arc(f.x*cv.width + Math.sin((t||0)/1500 + f.r*9)*12, f.y*cv.height, f.r, 0, 7); x.fill();
+  });
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
